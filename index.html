@@ -56,51 +56,87 @@ th{background:#eff6ff;color:var(--blue)}
  .userbox{text-align:center;margin-top:10px}
 }
 
-@media(max-width:650px){
-  #pageAttendance .table-wrap{overflow:visible}
-  #pageAttendance table{min-width:0;width:100%}
-  #pageAttendance thead{display:none}
-  #pageAttendance tbody,
-  #pageAttendance tr,
-  #pageAttendance td{display:block;width:100%}
-  #pageAttendance tr{
-    background:#fff;
+/* Mobile-first attendance layout */
+#pageAttendance .attendance-card-list{
+  display:none;
+}
+
+@media(max-width:700px){
+  #pageAttendance .table-wrap{
+    overflow:visible;
+  }
+
+  #pageAttendance table{
+    display:none;
+  }
+
+  #pageAttendance .attendance-card-list{
+    display:block;
+  }
+
+  .student-attendance-card{
+    background:#ffffff;
     border:1px solid #dbe3ee;
     border-radius:14px;
     padding:14px;
-    margin-bottom:14px;
-    box-shadow:0 4px 12px rgba(15,23,42,.08)
+    margin-bottom:12px;
+    box-shadow:0 4px 12px rgba(15,23,42,.08);
   }
-  #pageAttendance td{border:none;padding:6px 0}
-  #pageAttendance td::before{
-    content:attr(data-label);
-    display:block;
-    font-size:12px;
+
+  .student-topline{
+    display:flex;
+    align-items:flex-start;
+    justify-content:space-between;
+    gap:12px;
+    margin-bottom:12px;
+  }
+
+  .student-roll{
+    min-width:58px;
+    font-size:13px;
     font-weight:700;
     color:#64748b;
-    margin-bottom:4px;
-    text-transform:uppercase;
-    letter-spacing:.3px
   }
-  #pageAttendance td:first-child{display:none}
-  #pageAttendance td:nth-child(2),
-  #pageAttendance td:nth-child(3){
+
+  .student-name{
+    flex:1;
     font-size:17px;
+    line-height:1.35;
     font-weight:700;
-    color:#0f172a
+    color:#0f172a;
+    text-align:left;
   }
-  #pageAttendance .status-buttons{
-    display:grid;
-    grid-template-columns:1fr 1fr;
-    gap:10px;
+
+  .attendance-toggle{
     width:100%;
-    margin-top:6px
-  }
-  #pageAttendance .status-buttons button{
-    width:100%;
-    min-height:46px;
+    min-height:48px;
+    border-radius:10px;
     font-size:16px;
-    padding:10px
+    font-weight:800;
+  }
+
+  .attendance-toggle.present{
+    background:#16a34a;
+    color:#ffffff;
+  }
+
+  .attendance-toggle.absent{
+    background:#dc2626;
+    color:#ffffff;
+  }
+
+  #pageAttendance .summary{
+    position:sticky;
+    top:0;
+    z-index:5;
+    background:#ffffff;
+    padding:10px 0;
+  }
+}
+
+@media(min-width:701px){
+  #pageAttendance .attendance-card-list{
+    display:none!important;
   }
 }
 
@@ -224,6 +260,7 @@ th{background:#eff6ff;color:var(--blue)}
         <tbody id="attendanceTable"></tbody>
       </table>
     </div>
+    <div id="attendanceCardList" class="attendance-card-list"></div>
   </div>
 </section>
 
@@ -259,6 +296,7 @@ th{background:#eff6ff;color:var(--blue)}
 const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxgAt5XudrdmXCIXPXpgxRxOXgjs2Ao9LHRiz16eXDAf2eg-X-947SKqh-zyXTTQhBV/exec";
 let TOKEN = "";
 let CURRENT_USER = "";
+let CURRENT_ROLE = "";
 let importedRows = [];
 let attendanceRows = [];
 let reportRows = [];
@@ -312,12 +350,12 @@ async function login(){
   try{
     const r=await jsonp({action:"login",username:loginUsername.value.trim(),password:loginPassword.value});
     if(!r.success)throw new Error(r.message||"Login failed");
-    TOKEN=r.token;CURRENT_USER=r.username;
+    TOKEN=r.token;CURRENT_USER=r.username;CURRENT_ROLE=r.role||"";
     loginScreen.classList.add("hidden");app.classList.remove("hidden");
-    loggedUser.textContent="Logged in as: "+CURRENT_USER
+    loggedUser.textContent="Logged in as: "+CURRENT_USER+(CURRENT_ROLE?" ("+CURRENT_ROLE+")":"")
   }catch(e){loginMessage.textContent=e.message;loginMessage.style.color="#b91c1c"}
 }
-function logout(){TOKEN="";CURRENT_USER="";app.classList.add("hidden");loginScreen.classList.remove("hidden");loginPassword.value=""}
+function logout(){TOKEN="";CURRENT_USER="";CURRENT_ROLE="";app.classList.add("hidden");loginScreen.classList.remove("hidden");loginPassword.value=""}
 
 function showPage(name){
   const pages={students:"pageStudents",import:"pageImport",attendance:"pageAttendance",reports:"pageReports"};
@@ -396,10 +434,10 @@ function markAll(status){attendanceRows=attendanceRows.map(s=>({...s,status}));r
 function renderAttendance(){
   attendanceTable.innerHTML=attendanceRows.map((s,i)=>`
     <tr>
-      <td data-label="Sl. No.">${i+1}</td>
-      <td data-label="Roll Number">${esc(s.roll)}</td>
-      <td data-label="Student Name">${esc(s.name)}</td>
-      <td data-label="Attendance">
+      <td>${i+1}</td>
+      <td>${esc(s.roll)}</td>
+      <td>${esc(s.name)}</td>
+      <td>
         <div class="status-buttons">
           <button class="${s.status==="Present"?"present":"inactive"}" onclick="setStatus(${i},'Present')">Present</button>
           <button class="${s.status==="Absent"?"absent":"inactive"}" onclick="setStatus(${i},'Absent')">Absent</button>
@@ -407,7 +445,33 @@ function renderAttendance(){
       </td>
     </tr>
   `).join("");
-  totalCount.textContent=attendanceRows.length;presentCount.textContent=attendanceRows.filter(s=>s.status==="Present").length;absentCount.textContent=attendanceRows.filter(s=>s.status==="Absent").length
+
+  attendanceCardList.innerHTML=attendanceRows.map((s,i)=>`
+    <div class="student-attendance-card">
+      <div class="student-topline">
+        <div class="student-roll">Roll ${esc(s.roll)}</div>
+        <div class="student-name">${esc(s.name)}</div>
+      </div>
+      <button
+        class="attendance-toggle ${s.status==="Present"?"present":"absent"}"
+        onclick="toggleStudentStatus(${i})">
+        ${s.status==="Present"?"✓ Present":"✕ Absent"}
+      </button>
+    </div>
+  `).join("");
+
+  totalCount.textContent=attendanceRows.length;
+  presentCount.textContent=attendanceRows.filter(s=>s.status==="Present").length;
+  absentCount.textContent=attendanceRows.filter(s=>s.status==="Absent").length;
+}
+
+function toggleStudentStatus(index){
+  attendanceRows[index].status=
+    attendanceRows[index].status==="Present"
+      ?"Absent"
+      :"Present";
+
+  renderAttendance();
 }
 async function saveAttendance(){
   if(!attendanceRows.length){
@@ -466,7 +530,9 @@ async function saveAttendance(){
       semester:attSemester.value,
       subject:subject,
       hour:attHour.value,
-      attendance:attendanceRows
+      attendance:attendanceRows,
+      enteredBy:CURRENT_USER,
+      enteredByRole:CURRENT_ROLE
     },"attendanceMessage");
 
     if(submitted){
