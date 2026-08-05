@@ -349,9 +349,74 @@ function renderAttendance(){
   totalCount.textContent=attendanceRows.length;presentCount.textContent=attendanceRows.filter(s=>s.status==="Present").length;absentCount.textContent=attendanceRows.filter(s=>s.status==="Absent").length
 }
 async function saveAttendance(){
-  if(!attendanceRows.length){attendanceMessage.textContent="Load students first.";return}
-  if(!attSubject.value.trim()){attendanceMessage.textContent="Enter subject.";return}
-  await post({action:"saveAttendance",date:attDate.value,department:attDepartment.value,semester:attSemester.value,subject:attSubject.value.trim(),hour:attHour.value,attendance:attendanceRows},"attendanceMessage")
+  if(!attendanceRows.length){
+    attendanceMessage.textContent="Load students first.";
+    attendanceMessage.style.color="#b91c1c";
+    return;
+  }
+
+  const subject=attSubject.value.trim();
+
+  if(!subject){
+    attendanceMessage.textContent="Enter subject.";
+    attendanceMessage.style.color="#b91c1c";
+    return;
+  }
+
+  attendanceMessage.textContent="Checking previous attendance...";
+  attendanceMessage.style.color="#2563eb";
+
+  try{
+    const check=await jsonp({
+      action:"checkAttendanceExists",
+      department:attDepartment.value,
+      semester:attSemester.value,
+      date:attDate.value,
+      hour:attHour.value
+    });
+
+    if(!check.success){
+      throw new Error(check.message||"Unable to check attendance.");
+    }
+
+    if(check.exists){
+      const warning=
+        "Attendance is already entered for "+attHour.value+
+        ". Subject: "+check.subject;
+
+      attendanceMessage.textContent="⚠ "+warning;
+      attendanceMessage.style.color="#b91c1c";
+
+      alert(
+        "Attendance already entered!\n\n"+
+        "Class: "+attDepartment.value+" "+attSemester.value+"\n"+
+        "Date: "+attDate.value+"\n"+
+        "Hour: "+attHour.value+"\n"+
+        "Subject: "+check.subject
+      );
+
+      return;
+    }
+
+    const submitted=await post({
+      action:"saveAttendance",
+      date:attDate.value,
+      department:attDepartment.value,
+      semester:attSemester.value,
+      subject:subject,
+      hour:attHour.value,
+      attendance:attendanceRows
+    },"attendanceMessage");
+
+    if(submitted){
+      attendanceMessage.textContent="Attendance saved successfully.";
+      attendanceMessage.style.color="#15803d";
+    }
+
+  }catch(error){
+    attendanceMessage.textContent=error.message;
+    attendanceMessage.style.color="#b91c1c";
+  }
 }
 
 async function generateReport(){
