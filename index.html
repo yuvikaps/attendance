@@ -55,6 +55,55 @@ th{background:#eff6ff;color:var(--blue)}
  header img{max-width:100%;width:100%}
  .userbox{text-align:center;margin-top:10px}
 }
+
+@media(max-width:650px){
+  #pageAttendance .table-wrap{overflow:visible}
+  #pageAttendance table{min-width:0;width:100%}
+  #pageAttendance thead{display:none}
+  #pageAttendance tbody,
+  #pageAttendance tr,
+  #pageAttendance td{display:block;width:100%}
+  #pageAttendance tr{
+    background:#fff;
+    border:1px solid #dbe3ee;
+    border-radius:14px;
+    padding:14px;
+    margin-bottom:14px;
+    box-shadow:0 4px 12px rgba(15,23,42,.08)
+  }
+  #pageAttendance td{border:none;padding:6px 0}
+  #pageAttendance td::before{
+    content:attr(data-label);
+    display:block;
+    font-size:12px;
+    font-weight:700;
+    color:#64748b;
+    margin-bottom:4px;
+    text-transform:uppercase;
+    letter-spacing:.3px
+  }
+  #pageAttendance td:first-child{display:none}
+  #pageAttendance td:nth-child(2),
+  #pageAttendance td:nth-child(3){
+    font-size:17px;
+    font-weight:700;
+    color:#0f172a
+  }
+  #pageAttendance .status-buttons{
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:10px;
+    width:100%;
+    margin-top:6px
+  }
+  #pageAttendance .status-buttons button{
+    width:100%;
+    min-height:46px;
+    font-size:16px;
+    padding:10px
+  }
+}
+
 </style>
 </head>
 <body>
@@ -345,7 +394,19 @@ async function loadAttendance(){
 function setStatus(i,status){attendanceRows[i].status=status;renderAttendance()}
 function markAll(status){attendanceRows=attendanceRows.map(s=>({...s,status}));renderAttendance()}
 function renderAttendance(){
-  attendanceTable.innerHTML=attendanceRows.map((s,i)=>`<tr><td>${i+1}</td><td>${esc(s.roll)}</td><td>${esc(s.name)}</td><td><div class="status-buttons"><button class="${s.status==="Present"?"present":"inactive"}" onclick="setStatus(${i},'Present')">Present</button><button class="${s.status==="Absent"?"absent":"inactive"}" onclick="setStatus(${i},'Absent')">Absent</button></div></td></tr>`).join("");
+  attendanceTable.innerHTML=attendanceRows.map((s,i)=>`
+    <tr>
+      <td data-label="Sl. No.">${i+1}</td>
+      <td data-label="Roll Number">${esc(s.roll)}</td>
+      <td data-label="Student Name">${esc(s.name)}</td>
+      <td data-label="Attendance">
+        <div class="status-buttons">
+          <button class="${s.status==="Present"?"present":"inactive"}" onclick="setStatus(${i},'Present')">Present</button>
+          <button class="${s.status==="Absent"?"absent":"inactive"}" onclick="setStatus(${i},'Absent')">Absent</button>
+        </div>
+      </td>
+    </tr>
+  `).join("");
   totalCount.textContent=attendanceRows.length;presentCount.textContent=attendanceRows.filter(s=>s.status==="Present").length;absentCount.textContent=attendanceRows.filter(s=>s.status==="Absent").length
 }
 async function saveAttendance(){
